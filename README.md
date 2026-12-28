@@ -1,13 +1,13 @@
-# Étape 6 : répondre en JSON ou en HTML
+# Étape 7 : refaire l'API avec Express
 
-**Niveau :** 🔴 HARD
+**Niveau :** 🟡 MEDIUM
 
-Une même adresse peut avoir plusieurs formats. Le client annonce ce qu'il préfère dans l'en-tête `Accept` : un navigateur demande du HTML, `curl` accepte tout.
+Express est un package qui simplifie l'écriture d'un serveur. Vous allez refaire **la même API** et comparer les deux versions. Les fichiers de `data` et `functions` ne changent pas.
 
 ## Les fichiers
 
-- `server.js` : à modifier
-- `functions/report.js` : à créer
+- `server.js` : à réécrire
+- `lib/` : à supprimer à la fin, Express fait ce travail
 
 ## Lancer le projet
 
@@ -19,61 +19,90 @@ Le serveur redémarre à chaque enregistrement. `Ctrl` + `C` pour l'arrêter. Po
 
 ## À vous de jouer
 
-1. Affichez `req.headers.accept` pour chaque requête. Comparez ce qu'envoient le navigateur et `curl`
-2. Dans `functions/report.js`, écrivez `renderReport(transactions)`. Elle renvoie une page HTML complète, sous forme de texte, avec le solde dans un `<h1>` et les opérations dans une liste `<ul>`
-3. Sur `/balance`, si `Accept` contient `text/html`, envoyez cette page avec le bon `Content-Type`. Sinon, gardez la réponse en JSON
-4. Ajoutez l'en-tête `Vary: Accept` aux deux réponses : il prévient les caches que la réponse dépend de `Accept`
-5. Ajoutez cette opération, puis ouvrez `/balance` dans le navigateur. Que se passe-t-il ?
+1. Installez Express avec `npm install express`. Regardez ce qui a changé dans `package.json`, et les nouveaux éléments du projet
+2. Réécrivez `server.js`, en commençant par ce code :
 
-```bash
-curl -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label": "<script>alert(1)</script>", "category": "test", "amount": -1}'
+```js
+import express from "express";
+
+const PORT = 3000;
+
+const app = express();
+
+app.use(express.json());
+
+app.get("/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.listen(PORT, () => {
+  console.log(`Serveur démarré sur http://localhost:${PORT}`);
+});
 ```
 
-6. Corrigez cette faille avec une fonction `escapeHtml(text)`, qui remplace `&`, `<`, `>` et `"` par `&amp;`, `&lt;`, `&gt;` et `&quot;`
+3. Refaites chaque route. Voici les équivalents :
+
+| Avec `node:http` | Avec Express |
+| --- | --- |
+| `if (pathname === "/balance")` | `app.get("/balance", (req, res) => { ... })` |
+| `url.searchParams.get("category")` | `req.query.category`, ou `undefined` si absent |
+| `pathname.slice(...)` | `app.get("/transactions/:id", ...)` et `req.params.id` |
+| `readJsonBody(req, ...)` | `app.use(express.json())` et `req.body` |
+| `sendJson(res, 201, data)` | `res.status(201).json(data)` |
+| `req.headers.accept` | `res.format({ ... })` |
+
+4. Affichez chaque requête dans le terminal avec un **middleware**, une fonction qui passe la main à la suite avec `next()` :
+
+```js
+app.use((req, res, next) => {
+  console.log(req.method, req.url);
+  next();
+});
+```
+
+5. Après toutes les routes, ajoutez un dernier `app.use((req, res) => { ... })` pour les réponses 404 et 405
+6. Envoyez un JSON invalide : Express répond avec une page HTML. Ajoutez tout à la fin une fonction à quatre paramètres, `(error, req, res, next)`, pour répondre `{ "error": "JSON invalide" }` avec le code 400 quand `error.type` vaut `"entity.parse.failed"`
+7. Relancez les tests des étapes 2 à 6 : les codes et les données doivent être les mêmes
+8. Supprimez le dossier `lib`
 
 ## Points d'attention
 
-- `Accept` peut être absent : `undefined.includes(...)` arrêterait tout le serveur
-- Remplacez `&` en premier, sinon vous transformez aussi le `&` de `&lt;`
-- La faille s'appelle XSS : du code envoyé par une personne s'exécute dans le navigateur d'une autre
-- `renderReport` ne fait que renvoyer un texte. C'est `server.js` qui répond
+- L'ordre compte : Express essaie les fonctions de haut en bas. Le 404 se place après les routes, la gestion des erreurs en dernier
+- Express reconnaît une fonction de gestion des erreurs à ses **quatre** paramètres, même si vous n'utilisez pas `next`
+- Sans l'en-tête `Content-Type: application/json`, `req.body` vaut `undefined`
+- `req.params.id` est toujours du texte
+- `package.json` et `package-lock.json` vont dans Git, `node_modules` non
 
 ## Ce qu'on veut obtenir
 
 Les autres en-têtes, comme `Date`, ne sont pas recopiés ici.
 
 ```txt
-$ curl http://localhost:3000/balance
-{"balance":1022}
-
-$ curl -i -H "Accept: text/html" http://localhost:3000/balance
+$ curl -i http://localhost:3000/transactions/3
 HTTP/1.1 200 OK
-Vary: Accept
-Content-Type: text/html; charset=utf-8
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
 
-<!DOCTYPE html>
-<html lang="fr">
-...
-      <h1>Solde : 1022 €</h1>
+{"id":3,"label":"Carrefour","category":"courses","amount":-82}
+
+$ curl -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label"'
+{"error":"JSON invalide"}
 ```
 
 ## Bonus
 
-- Répondez avec le code 406 si le client n'accepte ni JSON, ni HTML, ni `*/*`
-- Ajoutez une feuille de style servie par votre serveur sur `/style.css`. Quel `Content-Type` faut-il ?
+- Comparez les deux versions : qu'est-ce qu'Express fait à votre place ? Qu'est-ce qui n'a pas changé ?
+- Testez `curl -I http://localhost:3000/balance` : Express répond 200, alors que votre serveur répondait 405. Pourquoi ?
+- Retirez l'en-tête `X-Powered-By` avec `app.disable("x-powered-by")`
 
 ## Vérifier et continuer
 
-Comparez avec la [correction de l'étape 6](https://github.com/ymtech-labs/node-bank-api-labs#étape-6), puis envoyez votre travail sur votre fork :
+Comparez avec la [correction de l'étape 7](https://github.com/ymtech-labs/node-bank-api-labs#étape-7), puis envoyez votre travail sur votre fork :
 
 ```bash
 git add .
-git commit -m "feat: complete step 6"
+git commit -m "feat: complete step 7"
 git push
 ```
 
-Passez ensuite à l'étape suivante, où celle-ci est déjà faite :
-
-```bash
-git switch step-7-express
-```
+C'était la dernière étape. Le projet fini est sur la branche principale : `git switch main`, puis `npm install`.
