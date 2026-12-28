@@ -1,14 +1,13 @@
-# Étape 5 : ajouter une opération
+# Étape 6 : répondre en JSON ou en HTML
 
-**Niveau :** 🟡 MEDIUM
+**Niveau :** 🔴 HARD
 
-Le client peut maintenant envoyer des données. Règle numéro un : ne jamais leur faire confiance.
+Une même adresse peut avoir plusieurs formats. Le client annonce ce qu'il préfère dans l'en-tête `Accept` : un navigateur demande du HTML, `curl` accepte tout.
 
 ## Les fichiers
 
 - `server.js` : à modifier
-- `functions/validation.js` : à créer
-- `lib/read-json-body.js` : fourni, à utiliser sans le modifier
+- `functions/report.js` : à créer
 
 ## Lancer le projet
 
@@ -20,69 +19,61 @@ Le serveur redémarre à chaque enregistrement. `Ctrl` + `C` pour l'arrêter. Po
 
 ## À vous de jouer
 
-1. Le corps d'une requête arrive en plusieurs morceaux. La fonction fournie `readJsonBody` les rassemble, puis appelle votre fonction avec le résultat :
+1. Affichez `req.headers.accept` pour chaque requête. Comparez ce qu'envoient le navigateur et `curl`
+2. Dans `functions/report.js`, écrivez `renderReport(transactions)`. Elle renvoie une page HTML complète, sous forme de texte, avec le solde dans un `<h1>` et les opérations dans une liste `<ul>`
+3. Sur `/balance`, si `Accept` contient `text/html`, envoyez cette page avec le bon `Content-Type`. Sinon, gardez la réponse en JSON
+4. Ajoutez l'en-tête `Vary: Accept` aux deux réponses : il prévient les caches que la réponse dépend de `Accept`
+5. Ajoutez cette opération, puis ouvrez `/balance` dans le navigateur. Que se passe-t-il ?
 
-```js
-readJsonBody(req, (body) => {
-  // body est l'objet reçu, ou undefined si le JSON est invalide
-});
+```bash
+curl -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label": "<script>alert(1)</script>", "category": "test", "amount": -1}'
 ```
 
-2. Ajoutez la route `POST /transactions`. Placez-la **avant** la vérification qui répond 405. `Allow` doit maintenant valoir `GET, POST` pour `/transactions`
-3. Si `body` vaut `undefined`, répondez avec le code 400 et `{ "error": "JSON invalide" }`
-4. Dans `functions/validation.js`, écrivez `getTransactionErrors(data)`, qui renvoie un tableau de messages, vide si tout va bien :
-   - `label` et `category` sont des textes non vides
-   - `amount` est un nombre différent de 0
-5. S'il y a des erreurs, répondez avec le code 400 et `{ "errors": [...] }`
-6. Sinon, créez l'opération avec un nouvel `id` (le dernier + 1), ajoutez-la au relevé et répondez avec le code 201, l'en-tête `Location: /transactions/9` et l'opération créée
-7. Vérifiez que `/balance` a changé. Redémarrez ensuite le serveur : que devient votre opération ?
+6. Corrigez cette faille avec une fonction `escapeHtml(text)`, qui remplace `&`, `<`, `>` et `"` par `&amp;`, `&lt;`, `&gt;` et `&quot;`
 
 ## Points d'attention
 
-- Répondez **dans** la fonction donnée à `readJsonBody`. Juste après l'appel, le corps n'est pas encore arrivé
-- `"12"` n'est pas un nombre : `Number.isFinite` renvoie `false` pour un texte
-- N'enregistrez que `label`, `category` et `amount`. Si le client envoie `"isAdmin": true`, ce champ ne doit pas être gardé
-- Entre apostrophes, le JSON n'est pas modifié par le terminal
+- `Accept` peut être absent : `undefined.includes(...)` arrêterait tout le serveur
+- Remplacez `&` en premier, sinon vous transformez aussi le `&` de `&lt;`
+- La faille s'appelle XSS : du code envoyé par une personne s'exécute dans le navigateur d'une autre
+- `renderReport` ne fait que renvoyer un texte. C'est `server.js` qui répond
 
 ## Ce qu'on veut obtenir
 
 Les autres en-têtes, comme `Date`, ne sont pas recopiés ici.
 
 ```txt
-$ curl -i -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label": "Bus", "category": "transport", "amount": -2}'
-HTTP/1.1 201 Created
-Location: /transactions/9
-Content-Type: application/json
-
-{"id":9,"label":"Bus","category":"transport","amount":-2}
-
-$ curl -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label": "", "amount": "12"}'
-{"errors":["Le libellé est obligatoire","La catégorie est obligatoire","Le montant doit être un nombre différent de 0"]}
-
-$ curl -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label"'
-{"error":"JSON invalide"}
-
 $ curl http://localhost:3000/balance
-{"balance":1020}
+{"balance":1022}
+
+$ curl -i -H "Accept: text/html" http://localhost:3000/balance
+HTTP/1.1 200 OK
+Vary: Accept
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="fr">
+...
+      <h1>Solde : 1022 €</h1>
 ```
 
 ## Bonus
 
-- Refusez avec le code 415 une requête dont l'en-tête `Content-Type` ne commence pas par `application/json`
-- Ajoutez `DELETE /transactions/3`, qui répond avec le code 204, sans corps
+- Répondez avec le code 406 si le client n'accepte ni JSON, ni HTML, ni `*/*`
+- Ajoutez une feuille de style servie par votre serveur sur `/style.css`. Quel `Content-Type` faut-il ?
 
 ## Vérifier et continuer
 
-Comparez avec la [correction de l'étape 5](https://github.com/ymtech-labs/node-bank-api-labs#étape-5), puis envoyez votre travail sur votre fork :
+Comparez avec la [correction de l'étape 6](https://github.com/ymtech-labs/node-bank-api-labs#étape-6), puis envoyez votre travail sur votre fork :
 
 ```bash
 git add .
-git commit -m "feat: complete step 5"
+git commit -m "feat: complete step 6"
 git push
 ```
 
 Passez ensuite à l'étape suivante, où celle-ci est déjà faite :
 
 ```bash
-git switch step-6-accept
+git switch step-7-express
 ```
