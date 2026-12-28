@@ -3,6 +3,7 @@
 import { createServer } from "node:http";
 import { transactions } from "./data/transactions.js";
 import { getBalance } from "./functions/balance.js";
+import { renderReport } from "./functions/report.js";
 import { filterByCategory, findById } from "./functions/search.js";
 import { getTransactionErrors } from "./functions/validation.js";
 import { readJsonBody } from "./lib/read-json-body.js";
@@ -100,6 +101,15 @@ const server = createServer((req, res) => {
   }
 
   if (pathname === "/balance") {
+    // La même adresse a deux formats : le cache doit en tenir compte
+    res.setHeader("Vary", "Accept");
+
+    const accept = req.headers.accept ?? "";
+    if (accept.includes("text/html")) {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(renderReport(transactions));
+      return;
+    }
     sendJson(res, 200, { balance: getBalance(transactions) });
     return;
   }
