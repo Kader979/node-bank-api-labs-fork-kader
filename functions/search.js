@@ -1,0 +1,11 @@
+// functions/search.js
+
+/**
+ * Garde les opérations d'une catégorie.
+ *
+ * @param {Object[]} transactions - Les opérations du relevé
+ * @param {string} category - La catégorie à garder
+ * @returns {Object[]} Un nouveau tableau, vide si rien ne correspond
+ */
+export const filterByCategory = (transactions, category) =>
+  transactions.filter((transaction) => transaction.category === category);
