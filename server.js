@@ -1,32 +1,66 @@
 // server.js
 
-import { createServer } from "node:http";
+import express from "express";
 import { transactions } from "./data/transactions.js";
 import { getBalance } from "./functions/balance.js";
 import { renderReport } from "./functions/report.js";
 import { filterByCategory, findById } from "./functions/search.js";
 import { getTransactionErrors } from "./functions/validation.js";
-import { readJsonBody } from "./lib/read-json-body.js";
-import { sendJson } from "./lib/send-json.js";
 
 const PORT = 3000;
-const TRANSACTION_PATH = "/transactions/";
 
-/**
- * Vérifie l'opération reçue, puis l'ajoute au relevé.
- *
- * @param {Object} res - La réponse du serveur
- * @param {Object | undefined} body - Le corps de la requête
- */
-const createTransaction = (res, body) => {
+const app = express();
+
+app.use((req, res, next) => {
+  console.log(req.method, req.url);
+  next();
+});
+
+app.use(express.json());
+
+app.get("/", (req, res) => {
+  res.type("text/plain").send("Bienvenue sur l'API du relevé bancaire");
+});
+
+app.get("/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.get("/transactions", (req, res) => {
+  const category = req.query.category;
+  if (category === undefined) {
+    res.json(transactions);
+    return;
+  }
+  res.json(filterByCategory(transactions, category));
+});
+
+app.get("/transactions/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    res.status(400).json({ error: "Identifiant invalide" });
+    return;
+  }
+
+  const transaction = findById(transactions, id);
+  if (transaction === undefined) {
+    res.status(404).json({ error: "Opération introuvable" });
+    return;
+  }
+  res.json(transaction);
+});
+
+app.post("/transactions", (req, res) => {
+  const body = req.body;
+  // Sans l'en-tête Content-Type: application/json, Express ne lit pas le corps
   if (body === undefined) {
-    sendJson(res, 400, { error: "JSON invalide" });
+    res.status(400).json({ error: "JSON invalide" });
     return;
   }
 
   const errors = getTransactionErrors(body);
   if (errors.length > 0) {
-    sendJson(res, 400, { errors: errors });
+    res.status(400).json({ errors: errors });
     return;
   }
 
@@ -38,85 +72,44 @@ const createTransaction = (res, body) => {
     amount: body.amount,
   };
   transactions.push(transaction);
-
-  res.setHeader("Location", `${TRANSACTION_PATH}${transaction.id}`);
-  sendJson(res, 201, transaction);
-};
-
-const server = createServer((req, res) => {
-  console.log(req.method, req.url);
-
-  // pathname contient le chemin sans les paramètres : /transactions?category=courses → /transactions
-  const url = new URL(`http://localhost${req.url}`);
-  const pathname = url.pathname;
-
-  if (req.method === "POST" && pathname === "/transactions") {
-    readJsonBody(req, (body) => {
-      createTransaction(res, body);
-    });
-    return;
-  }
-
-  if (req.method !== "GET") {
-    res.setHeader("Allow", pathname === "/transactions" ? "GET, POST" : "GET");
-    sendJson(res, 405, { error: "Méthode non autorisée" });
-    return;
-  }
-
-  if (pathname === "/") {
-    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Bienvenue sur l'API du relevé bancaire");
-    return;
-  }
-
-  if (pathname === "/health") {
-    sendJson(res, 200, { status: "ok" });
-    return;
-  }
-
-  if (pathname === "/transactions") {
-    const category = url.searchParams.get("category");
-    if (category === null) {
-      sendJson(res, 200, transactions);
-      return;
-    }
-    sendJson(res, 200, filterByCategory(transactions, category));
-    return;
-  }
-
-  if (pathname.startsWith(TRANSACTION_PATH)) {
-    const id = Number(pathname.slice(TRANSACTION_PATH.length));
-    if (!Number.isInteger(id) || id < 1) {
-      sendJson(res, 400, { error: "Identifiant invalide" });
-      return;
-    }
-
-    const transaction = findById(transactions, id);
-    if (transaction === undefined) {
-      sendJson(res, 404, { error: "Opération introuvable" });
-      return;
-    }
-    sendJson(res, 200, transaction);
-    return;
-  }
-
-  if (pathname === "/balance") {
-    // La même adresse a deux formats : le cache doit en tenir compte
-    res.setHeader("Vary", "Accept");
-
-    const accept = req.headers.accept ?? "";
-    if (accept.includes("text/html")) {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(renderReport(transactions));
-      return;
-    }
-    sendJson(res, 200, { balance: getBalance(transactions) });
-    return;
-  }
-
-  sendJson(res, 404, { error: "Route introuvable" });
+  res.status(201).location(`/transactions/${transaction.id}`).json(transaction);
 });
 
-server.listen(PORT, () => {
+app.get("/balance", (req, res) => {
+  // Express choisit le format selon l'en-tête Accept, et ajoute Vary tout seul
+  res.format({
+    "application/json": () => {
+      res.json({ balance: getBalance(transactions) });
+    },
+    "text/html": () => {
+      res.send(renderReport(transactions));
+    },
+  });
+});
+
+// Aucune route n'a répondu : mauvaise méthode, ou adresse inconnue
+app.use((req, res) => {
+  if (req.method !== "GET") {
+    res.set("Allow", req.path === "/transactions" ? "GET, POST" : "GET");
+    res.status(405).json({ error: "Méthode non autorisée" });
+    return;
+  }
+  res.status(404).json({ error: "Route introuvable" });
+});
+
+// Express reconnaît un gestionnaire d'erreurs à ses quatre paramètres
+app.use((error, req, res, next) => {
+  if (error.type === "entity.parse.failed") {
+    res.status(400).json({ error: "JSON invalide" });
+    return;
+  }
+  console.error(error);
+  res.status(error.status ?? 500).json({ error: "La requête n'a pas pu être traitée" });
+});
+
+app.listen(PORT, (error) => {
+  if (error) {
+    throw error;
+  }
   console.log(`Serveur démarré sur http://localhost:${PORT}`);
 });
