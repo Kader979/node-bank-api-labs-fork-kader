@@ -1,13 +1,14 @@
-# Étape 4 : filtrer et chercher une opération
+# Étape 5 : ajouter une opération
 
 **Niveau :** 🟡 MEDIUM
 
-Essayez `/transactions?category=courses` : le serveur répond 404. `req.url` contient aussi les paramètres, donc il n'est plus égal à `/transactions`.
+Le client peut maintenant envoyer des données. Règle numéro un : ne jamais leur faire confiance.
 
 ## Les fichiers
 
 - `server.js` : à modifier
-- `functions/search.js` : à compléter avec `findById`
+- `functions/validation.js` : à créer
+- `lib/read-json-body.js` : fourni, à utiliser sans le modifier
 
 ## Lancer le projet
 
@@ -19,61 +20,69 @@ Le serveur redémarre à chaque enregistrement. `Ctrl` + `C` pour l'arrêter. Po
 
 ## À vous de jouer
 
-1. Séparez le chemin et les paramètres avec la classe `URL`, puis comparez `pathname` dans toutes vos routes
+1. Le corps d'une requête arrive en plusieurs morceaux. La fonction fournie `readJsonBody` les rassemble, puis appelle votre fonction avec le résultat :
 
 ```js
-const url = new URL(`http://localhost${req.url}`);
-const pathname = url.pathname; // "/transactions"
-const category = url.searchParams.get("category"); // "courses", ou null si absent
+readJsonBody(req, (body) => {
+  // body est l'objet reçu, ou undefined si le JSON est invalide
+});
 ```
 
-2. `/transactions?category=courses` renvoie seulement les opérations de la catégorie. Sans paramètre, la route renvoie toujours tout
-3. Dans `functions/search.js`, écrivez `findById(transactions, id)`
-4. Ajoutez la route `/transactions/3`, qui renvoie l'opération 3 :
-   - si l'identifiant n'est pas un entier positif : code 400 et `{ "error": "Identifiant invalide" }`
-   - si l'opération n'existe pas : code 404 et `{ "error": "Opération introuvable" }`
+2. Ajoutez la route `POST /transactions`. Placez-la **avant** la vérification qui répond 405. `Allow` doit maintenant valoir `GET, POST` pour `/transactions`
+3. Si `body` vaut `undefined`, répondez avec le code 400 et `{ "error": "JSON invalide" }`
+4. Dans `functions/validation.js`, écrivez `getTransactionErrors(data)`, qui renvoie un tableau de messages, vide si tout va bien :
+   - `label` et `category` sont des textes non vides
+   - `amount` est un nombre différent de 0
+5. S'il y a des erreurs, répondez avec le code 400 et `{ "errors": [...] }`
+6. Sinon, créez l'opération avec un nouvel `id` (le dernier + 1), ajoutez-la au relevé et répondez avec le code 201, l'en-tête `Location: /transactions/9` et l'opération créée
+7. Vérifiez que `/balance` a changé. Redémarrez ensuite le serveur : que devient votre opération ?
 
 ## Points d'attention
 
-- L'identifiant lu dans l'adresse est du texte : `"3" === 3` vaut `false`. Convertissez-le avec `Number`, puis vérifiez-le avec `Number.isInteger`
-- 400 ou 404 ? `/transactions/abc` est une demande incorrecte, `/transactions/99` est correcte mais l'opération n'existe pas
-- Une catégorie inconnue renvoie un tableau vide avec le code 200 : la recherche a fonctionné, elle n'a rien trouvé
-- Dans le terminal, mettez l'adresse entre guillemets dès qu'elle contient un `?`
+- Répondez **dans** la fonction donnée à `readJsonBody`. Juste après l'appel, le corps n'est pas encore arrivé
+- `"12"` n'est pas un nombre : `Number.isFinite` renvoie `false` pour un texte
+- N'enregistrez que `label`, `category` et `amount`. Si le client envoie `"isAdmin": true`, ce champ ne doit pas être gardé
+- Entre apostrophes, le JSON n'est pas modifié par le terminal
 
 ## Ce qu'on veut obtenir
 
 Les autres en-têtes, comme `Date`, ne sont pas recopiés ici.
 
 ```txt
-$ curl "http://localhost:3000/transactions?category=loisirs"
-[{"id":4,"label":"Netflix","category":"loisirs","amount":-14},{"id":7,"label":"Cinéma","category":"loisirs","amount":-11}]
+$ curl -i -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label": "Bus", "category": "transport", "amount": -2}'
+HTTP/1.1 201 Created
+Location: /transactions/9
+Content-Type: application/json
 
-$ curl http://localhost:3000/transactions/3
-{"id":3,"label":"Carrefour","category":"courses","amount":-82}
+{"id":9,"label":"Bus","category":"transport","amount":-2}
 
-$ curl http://localhost:3000/transactions/99
-{"error":"Opération introuvable"}
+$ curl -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label": "", "amount": "12"}'
+{"errors":["Le libellé est obligatoire","La catégorie est obligatoire","Le montant doit être un nombre différent de 0"]}
 
-$ curl http://localhost:3000/transactions/abc
-{"error":"Identifiant invalide"}
+$ curl -X POST http://localhost:3000/transactions -H "Content-Type: application/json" -d '{"label"'
+{"error":"JSON invalide"}
+
+$ curl http://localhost:3000/balance
+{"balance":1020}
 ```
 
 ## Bonus
 
-- Ajoutez `?sort=amount` avec `sortByAmount`, utilisable en même temps que `category`
+- Refusez avec le code 415 une requête dont l'en-tête `Content-Type` ne commence pas par `application/json`
+- Ajoutez `DELETE /transactions/3`, qui répond avec le code 204, sans corps
 
 ## Vérifier et continuer
 
-Comparez avec la [correction de l'étape 4](https://github.com/ymtech-labs/node-bank-api-labs#étape-4), puis envoyez votre travail sur votre fork :
+Comparez avec la [correction de l'étape 5](https://github.com/ymtech-labs/node-bank-api-labs#étape-5), puis envoyez votre travail sur votre fork :
 
 ```bash
 git add .
-git commit -m "feat: complete step 4"
+git commit -m "feat: complete step 5"
 git push
 ```
 
 Passez ensuite à l'étape suivante, où celle-ci est déjà faite :
 
 ```bash
-git switch step-5-create
+git switch step-6-accept
 ```
