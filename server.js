@@ -4,10 +4,43 @@ import { createServer } from "node:http";
 import { transactions } from "./data/transactions.js";
 import { getBalance } from "./functions/balance.js";
 import { filterByCategory, findById } from "./functions/search.js";
+import { getTransactionErrors } from "./functions/validation.js";
+import { readJsonBody } from "./lib/read-json-body.js";
 import { sendJson } from "./lib/send-json.js";
 
 const PORT = 3000;
 const TRANSACTION_PATH = "/transactions/";
+
+/**
+ * Vérifie l'opération reçue, puis l'ajoute au relevé.
+ *
+ * @param {Object} res - La réponse du serveur
+ * @param {Object | undefined} body - Le corps de la requête
+ */
+const createTransaction = (res, body) => {
+  if (body === undefined) {
+    sendJson(res, 400, { error: "JSON invalide" });
+    return;
+  }
+
+  const errors = getTransactionErrors(body);
+  if (errors.length > 0) {
+    sendJson(res, 400, { errors: errors });
+    return;
+  }
+
+  // On ne garde que les champs attendus, même si le client en envoie d'autres
+  const transaction = {
+    id: transactions.at(-1).id + 1,
+    label: body.label,
+    category: body.category,
+    amount: body.amount,
+  };
+  transactions.push(transaction);
+
+  res.setHeader("Location", `${TRANSACTION_PATH}${transaction.id}`);
+  sendJson(res, 201, transaction);
+};
 
 const server = createServer((req, res) => {
   console.log(req.method, req.url);
@@ -16,8 +49,15 @@ const server = createServer((req, res) => {
   const url = new URL(`http://localhost${req.url}`);
   const pathname = url.pathname;
 
+  if (req.method === "POST" && pathname === "/transactions") {
+    readJsonBody(req, (body) => {
+      createTransaction(res, body);
+    });
+    return;
+  }
+
   if (req.method !== "GET") {
-    res.setHeader("Allow", "GET");
+    res.setHeader("Allow", pathname === "/transactions" ? "GET, POST" : "GET");
     sendJson(res, 405, { error: "Méthode non autorisée" });
     return;
   }
