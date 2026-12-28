@@ -1,12 +1,13 @@
-# Étape 2 : créer un premier serveur
+# Étape 3 : envoyer le relevé en JSON
 
 **Niveau :** 🟢 EASY
 
-Un serveur attend des requêtes et renvoie une réponse pour chacune. Node fournit tout ce qu'il faut avec le module `node:http`.
+Le serveur renvoie du texte. Une API renvoie des données : on va envoyer le relevé et le solde en JSON.
 
 ## Les fichiers
 
-- `server.js` : à créer
+- `server.js` : à modifier
+- `lib/send-json.js` : à créer
 
 ## Lancer le projet
 
@@ -14,76 +15,59 @@ Un serveur attend des requêtes et renvoie une réponse pour chacune. Node fourn
 npm run dev
 ```
 
-Le serveur redémarre à chaque enregistrement. `Ctrl` + `C` pour l'arrêter. Pour le tester, ouvrez un second terminal. Cette commande fonctionne dès que `server.js` existe.
+Le serveur redémarre à chaque enregistrement. `Ctrl` + `C` pour l'arrêter. Pour le tester, ouvrez un second terminal.
 
 ## À vous de jouer
 
-1. Créez `server.js` avec ce code, puis lancez `npm run dev`. Ouvrez `http://localhost:3000`
-
-```js
-import { createServer } from "node:http";
-
-const PORT = 3000;
-
-const server = createServer((req, res) => {
-  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("Bienvenue sur l'API du relevé bancaire");
-});
-
-server.listen(PORT, () => {
-  console.log(`Serveur démarré sur http://localhost:${PORT}`);
-});
-```
-
-2. Affichez dans le terminal la méthode et l'adresse de chaque requête, avec `req.method` et `req.url`
-3. Répondez selon `req.url` :
-   - `/` : le message de bienvenue, code 200
-   - `/health` : `OK`, code 200. Cette route sert à vérifier que le serveur fonctionne
-   - toute autre adresse : `Page introuvable`, code 404
-4. Testez les trois cas dans un second terminal avec `curl -i`
+1. Dans `lib/send-json.js`, écrivez et exportez `sendJson(res, statusCode, data)`. Elle envoie le code, l'en-tête `Content-Type: application/json` et la donnée transformée en texte avec `JSON.stringify`
+2. Ajoutez deux routes :
+   - `/transactions` : toutes les opérations, code 200
+   - `/balance` : `{ "balance": 1022 }`, code 200, calculé avec `getBalance`
+3. Passez `/health` en JSON : `{ "status": "ok" }`
+4. Passez l'erreur 404 en JSON : `{ "error": "Route introuvable" }`
+5. L'API est en lecture seule. Si la méthode n'est pas `GET`, répondez avec le code 405, l'en-tête `Allow: GET` et `{ "error": "Méthode non autorisée" }`
 
 ## Points d'attention
 
-- Chaque requête doit se terminer par `res.end()`. Sans lui, le navigateur attend sans fin
-- Après une réponse, écrivez `return` : sinon le code continue et essaie de répondre une deuxième fois
-- Le navigateur demande aussi `/favicon.ico` : c'est l'icône de l'onglet
-- Si vous voyez `EADDRINUSE`, un autre serveur utilise déjà le port 3000. Arrêtez-le avec `Ctrl` + `C`
+- `res.end()` attend du texte : lui donner un tableau provoque une erreur
+- `res.setHeader("Allow", "GET")` ajoute un en-tête. Il doit être appelé avant `sendJson`
+- Testez avec `curl -i`, pas `curl -I` : `-I` envoie une requête `HEAD`, donc votre serveur répond 405
 
 ## Ce qu'on veut obtenir
 
 Les autres en-têtes, comme `Date`, ne sont pas recopiés ici.
 
 ```txt
-$ curl -i http://localhost:3000/health
+$ curl -i http://localhost:3000/balance
 HTTP/1.1 200 OK
-Content-Type: text/plain; charset=utf-8
+Content-Type: application/json
 
-OK
+{"balance":1022}
 
-$ curl -i http://localhost:3000/nope
-HTTP/1.1 404 Not Found
-Content-Type: text/plain; charset=utf-8
+$ curl -i -X DELETE http://localhost:3000/balance
+HTTP/1.1 405 Method Not Allowed
+Allow: GET
+Content-Type: application/json
 
-Page introuvable
+{"error":"Méthode non autorisée"}
 ```
 
 ## Bonus
 
-- Lisez le port dans `process.env.PORT`, avec 3000 par défaut, puis testez `PORT=4000 npm run dev`
-- Retirez `charset=utf-8` et regardez les accents dans le navigateur
+- Ajoutez `/categories`, qui renvoie le nombre d'opérations par catégorie avec `countByCategory`
 
 ## Vérifier et continuer
 
-Comparez avec la [correction de l'étape 2](https://github.com/ymtech-labs/node-bank-api-labs#étape-2), puis envoyez votre travail sur votre fork :
+Comparez avec la [correction de l'étape 3](https://github.com/ymtech-labs/node-bank-api-labs#étape-3), puis envoyez votre travail sur votre fork :
 
 ```bash
 git add .
-git commit -m "feat: complete step 2"
+git commit -m "feat: complete step 3"
 git push
 ```
 
 Passez ensuite à l'étape suivante, où celle-ci est déjà faite :
 
 ```bash
-git switch step-3-json-api
+git switch step-4-filters
 ```
