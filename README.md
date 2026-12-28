@@ -1,68 +1,89 @@
-# Étape 1 : interroger le relevé depuis le terminal
+# Étape 2 : créer un premier serveur
 
 **Niveau :** 🟢 EASY
 
-Avant de créer un serveur, on réutilise les fonctions du relevé dans un petit programme en ligne de commande.
+Un serveur attend des requêtes et renvoie une réponse pour chacune. Node fournit tout ce qu'il faut avec le module `node:http`.
 
 ## Les fichiers
 
-- `cli.js` : à créer
-- `data/transactions.js` : fourni, le relevé
-- `functions/` : fourni, `getBalance`, `filterByCategory`, `countByCategory` et `sortByAmount`
+- `server.js` : à créer
 
 ## Lancer le projet
 
-Rien à lancer pour l'instant : vous allez créer `cli.js`.
+```bash
+npm run dev
+```
+
+Le serveur redémarre à chaque enregistrement. `Ctrl` + `C` pour l'arrêter. Pour le tester, ouvrez un second terminal. Cette commande fonctionne dès que `server.js` existe.
 
 ## À vous de jouer
 
-1. Créez `cli.js`. Affichez `process.argv`, puis lancez `node cli.js courses`. Où se trouve votre mot dans le tableau ?
-2. Gardez seulement vos arguments avec `process.argv.slice(2)`. La catégorie est la première case
-3. Affichez les opérations de cette catégorie avec `filterByCategory`
-4. Affichez leur total avec `getBalance`
-5. Sans catégorie, affichez comment utiliser la commande
-6. Si la catégorie n'existe pas, affichez un message clair
+1. Créez `server.js` avec ce code, puis lancez `npm run dev`. Ouvrez `http://localhost:3000`
+
+```js
+import { createServer } from "node:http";
+
+const PORT = 3000;
+
+const server = createServer((req, res) => {
+  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("Bienvenue sur l'API du relevé bancaire");
+});
+
+server.listen(PORT, () => {
+  console.log(`Serveur démarré sur http://localhost:${PORT}`);
+});
+```
+
+2. Affichez dans le terminal la méthode et l'adresse de chaque requête, avec `req.method` et `req.url`
+3. Répondez selon `req.url` :
+   - `/` : le message de bienvenue, code 200
+   - `/health` : `OK`, code 200. Cette route sert à vérifier que le serveur fonctionne
+   - toute autre adresse : `Page introuvable`, code 404
+4. Testez les trois cas dans un second terminal avec `curl -i`
 
 ## Points d'attention
 
-- Les arguments du terminal sont toujours du texte, même `12`
-- `filterByCategory` renvoie un tableau vide si rien ne correspond, jamais `undefined`
-- Affichez les erreurs avec `console.error` et ajoutez `process.exitCode = 1` : le terminal sait ainsi que la commande a échoué
-- Dans un `import`, l'extension `.js` est obligatoire
+- Chaque requête doit se terminer par `res.end()`. Sans lui, le navigateur attend sans fin
+- Après une réponse, écrivez `return` : sinon le code continue et essaie de répondre une deuxième fois
+- Le navigateur demande aussi `/favicon.ico` : c'est l'icône de l'onglet
+- Si vous voyez `EADDRINUSE`, un autre serveur utilise déjà le port 3000. Arrêtez-le avec `Ctrl` + `C`
 
 ## Ce qu'on veut obtenir
 
+Les autres en-têtes, comme `Date`, ne sont pas recopiés ici.
+
 ```txt
-$ node cli.js courses
-Carrefour : -82 €
-Carrefour : -45 €
-Boulangerie : -6 €
-Total : -133 €
+$ curl -i http://localhost:3000/health
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
 
-$ node cli.js
-Usage : node cli.js <catégorie>
+OK
 
-$ node cli.js voyages
-Aucune opération pour : voyages
+$ curl -i http://localhost:3000/nope
+HTTP/1.1 404 Not Found
+Content-Type: text/plain; charset=utf-8
+
+Page introuvable
 ```
 
 ## Bonus
 
-- Acceptez plusieurs catégories : `node cli.js courses loisirs`
-- Affichez les opérations triées avec `sortByAmount`
+- Lisez le port dans `process.env.PORT`, avec 3000 par défaut, puis testez `PORT=4000 npm run dev`
+- Retirez `charset=utf-8` et regardez les accents dans le navigateur
 
 ## Vérifier et continuer
 
-Comparez avec la [correction de l'étape 1](https://github.com/ymtech-labs/node-bank-api-labs#étape-1), puis envoyez votre travail sur votre fork :
+Comparez avec la [correction de l'étape 2](https://github.com/ymtech-labs/node-bank-api-labs#étape-2), puis envoyez votre travail sur votre fork :
 
 ```bash
 git add .
-git commit -m "feat: complete step 1"
+git commit -m "feat: complete step 2"
 git push
 ```
 
 Passez ensuite à l'étape suivante, où celle-ci est déjà faite :
 
 ```bash
-git switch step-2-server
+git switch step-3-json-api
 ```
