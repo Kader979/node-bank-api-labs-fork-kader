@@ -1,13 +1,13 @@
-# Étape 3 : envoyer le relevé en JSON
+# Étape 4 : filtrer et chercher une opération
 
-**Niveau :** 🟢 EASY
+**Niveau :** 🟡 MEDIUM
 
-Le serveur renvoie du texte. Une API renvoie des données : on va envoyer le relevé et le solde en JSON.
+Essayez `/transactions?category=courses` : le serveur répond 404. `req.url` contient aussi les paramètres, donc il n'est plus égal à `/transactions`.
 
 ## Les fichiers
 
 - `server.js` : à modifier
-- `lib/send-json.js` : à créer
+- `functions/search.js` : à compléter avec `findById`
 
 ## Lancer le projet
 
@@ -19,55 +19,61 @@ Le serveur redémarre à chaque enregistrement. `Ctrl` + `C` pour l'arrêter. Po
 
 ## À vous de jouer
 
-1. Dans `lib/send-json.js`, écrivez et exportez `sendJson(res, statusCode, data)`. Elle envoie le code, l'en-tête `Content-Type: application/json` et la donnée transformée en texte avec `JSON.stringify`
-2. Ajoutez deux routes :
-   - `/transactions` : toutes les opérations, code 200
-   - `/balance` : `{ "balance": 1022 }`, code 200, calculé avec `getBalance`
-3. Passez `/health` en JSON : `{ "status": "ok" }`
-4. Passez l'erreur 404 en JSON : `{ "error": "Route introuvable" }`
-5. L'API est en lecture seule. Si la méthode n'est pas `GET`, répondez avec le code 405, l'en-tête `Allow: GET` et `{ "error": "Méthode non autorisée" }`
+1. Séparez le chemin et les paramètres avec la classe `URL`, puis comparez `pathname` dans toutes vos routes
+
+```js
+const url = new URL(`http://localhost${req.url}`);
+const pathname = url.pathname; // "/transactions"
+const category = url.searchParams.get("category"); // "courses", ou null si absent
+```
+
+2. `/transactions?category=courses` renvoie seulement les opérations de la catégorie. Sans paramètre, la route renvoie toujours tout
+3. Dans `functions/search.js`, écrivez `findById(transactions, id)`
+4. Ajoutez la route `/transactions/3`, qui renvoie l'opération 3 :
+   - si l'identifiant n'est pas un entier positif : code 400 et `{ "error": "Identifiant invalide" }`
+   - si l'opération n'existe pas : code 404 et `{ "error": "Opération introuvable" }`
 
 ## Points d'attention
 
-- `res.end()` attend du texte : lui donner un tableau provoque une erreur
-- `res.setHeader("Allow", "GET")` ajoute un en-tête. Il doit être appelé avant `sendJson`
-- Testez avec `curl -i`, pas `curl -I` : `-I` envoie une requête `HEAD`, donc votre serveur répond 405
+- L'identifiant lu dans l'adresse est du texte : `"3" === 3` vaut `false`. Convertissez-le avec `Number`, puis vérifiez-le avec `Number.isInteger`
+- 400 ou 404 ? `/transactions/abc` est une demande incorrecte, `/transactions/99` est correcte mais l'opération n'existe pas
+- Une catégorie inconnue renvoie un tableau vide avec le code 200 : la recherche a fonctionné, elle n'a rien trouvé
+- Dans le terminal, mettez l'adresse entre guillemets dès qu'elle contient un `?`
 
 ## Ce qu'on veut obtenir
 
 Les autres en-têtes, comme `Date`, ne sont pas recopiés ici.
 
 ```txt
-$ curl -i http://localhost:3000/balance
-HTTP/1.1 200 OK
-Content-Type: application/json
+$ curl "http://localhost:3000/transactions?category=loisirs"
+[{"id":4,"label":"Netflix","category":"loisirs","amount":-14},{"id":7,"label":"Cinéma","category":"loisirs","amount":-11}]
 
-{"balance":1022}
+$ curl http://localhost:3000/transactions/3
+{"id":3,"label":"Carrefour","category":"courses","amount":-82}
 
-$ curl -i -X DELETE http://localhost:3000/balance
-HTTP/1.1 405 Method Not Allowed
-Allow: GET
-Content-Type: application/json
+$ curl http://localhost:3000/transactions/99
+{"error":"Opération introuvable"}
 
-{"error":"Méthode non autorisée"}
+$ curl http://localhost:3000/transactions/abc
+{"error":"Identifiant invalide"}
 ```
 
 ## Bonus
 
-- Ajoutez `/categories`, qui renvoie le nombre d'opérations par catégorie avec `countByCategory`
+- Ajoutez `?sort=amount` avec `sortByAmount`, utilisable en même temps que `category`
 
 ## Vérifier et continuer
 
-Comparez avec la [correction de l'étape 3](https://github.com/ymtech-labs/node-bank-api-labs#étape-3), puis envoyez votre travail sur votre fork :
+Comparez avec la [correction de l'étape 4](https://github.com/ymtech-labs/node-bank-api-labs#étape-4), puis envoyez votre travail sur votre fork :
 
 ```bash
 git add .
-git commit -m "feat: complete step 3"
+git commit -m "feat: complete step 4"
 git push
 ```
 
 Passez ensuite à l'étape suivante, où celle-ci est déjà faite :
 
 ```bash
-git switch step-4-filters
+git switch step-5-create
 ```
