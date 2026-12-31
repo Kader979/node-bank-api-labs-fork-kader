@@ -1,6 +1,9 @@
 // server.js
 
 import { createServer } from "node:http";
+import { transactions } from "./data/transactions.js";
+import { getBalance } from "./functions/balance.js";
+import { sendJson } from "./lib/send-json.js";
 
 const PORT = 3000;
 
