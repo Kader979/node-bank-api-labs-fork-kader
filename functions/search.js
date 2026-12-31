@@ -9,3 +9,7 @@
  */
 export const filterByCategory = (transactions, category) =>
   transactions.filter((transaction) => transaction.category === category);
+
+/** Renvoie l'opération demandée ou undefined si elle n'existe pas. */
+export const findById = (transactions, id) =>
+  transactions.find((transaction) => transaction.id === id);
