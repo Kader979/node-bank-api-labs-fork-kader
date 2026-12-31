@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 const server = createServer((req, res) => {
   console.log(req.method, req.url);
