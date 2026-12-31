@@ -15,6 +15,11 @@ const server = createServer((req, res) => {
     return;
   }
 
+  if (req.url === "/balance") {
+    const balance = getBalance(transactions);
+    sendJson(res, 200, { balance });
+  }
+  
   if (req.url === "/") {
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Bienvenue sur l'API du relevé bancaire");
